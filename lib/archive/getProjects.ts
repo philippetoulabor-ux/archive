@@ -20,8 +20,11 @@ function humanizeSlug(slug: string): string {
 
 const THUMB_ROOT = path.join(process.cwd(), "public/database-archive-thumbs");
 
+// Next.js setzt basePath nicht automatisch vor <img src>, daher hier von Hand.
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
 function toPublicSrc(baseUrl: string, relativePath: string): string {
-  return `/${baseUrl}/${relativePath
+  return `${BASE_PATH}/${baseUrl}/${relativePath
     .split("/")
     .map(encodeURIComponent)
     .join("/")}`;
