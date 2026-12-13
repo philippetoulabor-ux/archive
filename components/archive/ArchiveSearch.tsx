@@ -54,6 +54,7 @@ export function ArchiveSearch({
   return (
     <div
       className="archive-toolbar"
+      data-active={active ? "true" : undefined}
       // Klicks und Scrollen in den Kacheln sollen das Grid nicht ziehen.
       onPointerDown={(event) => event.stopPropagation()}
       onPointerUp={(event) => event.stopPropagation()}
@@ -112,13 +113,26 @@ export function ArchiveSearch({
             border-color: #72777d;
           }
         }
-        /* Auf dem Handy kein Zurück, die Suche nimmt die ganze Breite. */
+        /* Handy: kein Zurück, die Suche sitzt unten über die ganze Breite und fährt
+           beim Antippen nach oben, wo sich der Index darunter aufklappt. */
         @media (max-width: 700px) {
+          .archive-toolbar {
+            /* 16px statt 94 %, sonst zoomt iOS beim Fokus ins Feld. */
+            font-size: 16px;
+            top: calc(100% - 16px - 20px - 1.4em - env(safe-area-inset-bottom));
+            transition: top 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+          }
+          .archive-toolbar[data-active="true"] {
+            top: max(16px, env(safe-area-inset-top));
+          }
           .archive-back {
             display: none;
           }
           .archive-search {
             width: 100%;
+          }
+          .archive-search-index ul {
+            max-height: 50vh;
           }
         }
         .archive-search input {
@@ -175,10 +189,15 @@ export function ArchiveSearch({
           text-align: left;
           cursor: pointer;
         }
-        .archive-search-index button:hover,
         .archive-search-index button:focus-visible {
           background: #eaecf0;
           outline: none;
+        }
+        /* Hover nur mit echter Maus, auf Touch-Geräten bleibt er sonst hängen. */
+        @media (hover: hover) {
+          .archive-search-index button:hover {
+            background: #eaecf0;
+          }
         }
         .archive-search-empty {
           padding: 4px 8px;
@@ -210,6 +229,13 @@ export function ArchiveSearch({
           placeholder="Search"
           aria-label="Search projects"
           onChange={(event) => onQueryChange(event.target.value)}
+          // Erneutes Antippen des leeren, schon aktiven Felds schließt die Suche.
+          onPointerDown={(event) => {
+            if (document.activeElement === event.currentTarget && !query) {
+              event.preventDefault();
+              event.currentTarget.blur();
+            }
+          }}
           onFocus={() => {
             setFocused(true);
             onTypingChange(true);

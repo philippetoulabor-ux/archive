@@ -1130,8 +1130,10 @@ export const InfiniteGrid = ({
             opacity: 1;
           }
         }
-        .archive-grid-cell:hover {
-          transform: scale(1.03);
+        @media (hover: hover) {
+          .archive-grid-cell:hover {
+            transform: scale(1.03);
+          }
         }
         .archive-grid-viewport[data-dragging="true"] .archive-grid-cell {
           transition: none;

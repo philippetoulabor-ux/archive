@@ -14,7 +14,8 @@ export default async function ArchivePage() {
     <main
       style={{
         width: "100vw",
-        height: "100vh",
+        // dvh, damit die Suche unten auf dem Handy nicht hinter der Browserleiste liegt.
+        height: "100dvh",
         margin: 0,
         padding: 0,
         backgroundColor: "#ffffff",
