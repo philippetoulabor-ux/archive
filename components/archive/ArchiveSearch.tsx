@@ -112,6 +112,15 @@ export function ArchiveSearch({
             border-color: #72777d;
           }
         }
+        /* Auf dem Handy kein Zurück, die Suche nimmt die ganze Breite. */
+        @media (max-width: 700px) {
+          .archive-back {
+            display: none;
+          }
+          .archive-search {
+            width: 100%;
+          }
+        }
         .archive-search input {
           width: 100%;
           box-sizing: border-box;
