@@ -36,6 +36,8 @@ export function ArchiveSearch({
 }: ArchiveSearchProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [focused, setFocused] = useState(false);
+  // War das Feld schon aktiv, als der Finger/Mausklick aufsetzte?
+  const wasFocusedOnPressRef = useRef(false);
   const active = focused || query.trim().length > 0;
 
   const index = useMemo(
@@ -165,6 +167,8 @@ export function ArchiveSearch({
           color: #72777d;
         }
         .archive-search-index {
+          /* Über das Kachel-Padding hinaus, damit die Trennlinie bis an den Rand geht. */
+          margin: 0 -3px;
           display: grid;
           grid-template-rows: 0fr;
           transition: grid-template-rows 0.3s ease;
@@ -189,7 +193,7 @@ export function ArchiveSearch({
           width: 100%;
           border: 0;
           background: none;
-          padding: 4px 8px;
+          padding: 4px 11px;
           font: inherit;
           color: inherit;
           text-align: left;
@@ -206,7 +210,7 @@ export function ArchiveSearch({
           }
         }
         .archive-search-empty {
-          padding: 4px 8px;
+          padding: 4px 11px;
           color: #72777d;
         }
       `}</style>
@@ -236,11 +240,17 @@ export function ArchiveSearch({
           aria-label="Search projects"
           onChange={(event) => onQueryChange(event.target.value)}
           // Erneutes Antippen des leeren, schon aktiven Felds schließt die Suche.
+          // Erst beim Klick schließen: auf Touch setzt der Browser den Fokus erst nach
+          // dem Loslassen, ein Schließen beim Aufsetzen würde gleich wieder aufgehoben.
           onPointerDown={(event) => {
-            if (document.activeElement === event.currentTarget && !query) {
-              event.preventDefault();
+            wasFocusedOnPressRef.current =
+              document.activeElement === event.currentTarget;
+          }}
+          onClick={(event) => {
+            if (wasFocusedOnPressRef.current && !query) {
               event.currentTarget.blur();
             }
+            wasFocusedOnPressRef.current = false;
           }}
           onFocus={() => {
             setFocused(true);

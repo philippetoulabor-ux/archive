@@ -956,6 +956,11 @@ export const InfiniteGrid = ({
 
   const startDrag = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
+      // iOS lässt das Suchfeld beim Tippen aufs Grid oft aktiv; dann hier schließen.
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active.closest(".archive-search")) {
+        active.blur();
+      }
       if (focusedRef.current) return;
       pointerDownRef.current = { x: event.clientX, y: event.clientY };
       didDragRef.current = false;
