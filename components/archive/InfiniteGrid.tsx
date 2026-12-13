@@ -25,6 +25,7 @@ import {
 } from "@/lib/archive/layout";
 import { pickCellImage } from "@/lib/archive/pickCellImage";
 import type { ArchiveProject, ProjectImage } from "@/lib/archive/types";
+import { ArchiveSearch, matchesQuery } from "./ArchiveSearch";
 
 export interface InfiniteGridProps {
   projects: ArchiveProject[];
@@ -46,6 +47,7 @@ interface GridCellProps {
   animateIn: boolean;
   isPending: boolean;
   isFocused: boolean;
+  isDimmed: boolean;
 }
 
 interface FocusRect {
@@ -63,6 +65,8 @@ interface FocusedCell {
 }
 
 const CLICK_MOVE_THRESHOLD_PX = 8;
+const TILE_SCALE_BASE_WIDTH = 1000;
+const MAX_TILE_SCALE = 1.6;
 const FOCUS_MAX_VIEWPORT_RATIO = 0.94;
 const FOCUS_MAX_VIEWPORT_RATIO_MOBILE = 0.96;
 const FOCUS_MOBILE_BREAKPOINT = 700;
@@ -191,6 +195,7 @@ const GridCell = memo(function GridCell({
   animateIn,
   isPending,
   isFocused,
+  isDimmed,
 }: GridCellProps) {
   const image = pickCellImage(project, col, row);
   const enterRef = useRef(animateIn);
@@ -236,6 +241,8 @@ const GridCell = memo(function GridCell({
           display: "block",
           pointerEvents: "none",
           userSelect: "none",
+          opacity: isDimmed ? 0.12 : 1,
+          transition: "opacity 0.3s ease",
         }}
       />
     </div>
@@ -731,9 +738,17 @@ export const InfiniteGrid = ({
     return padded;
   }, [projects, rows, columns]);
 
+  // Auf großen Bildschirmen Kacheln mitwachsen lassen, damit nicht dasselbe Bild
+  // mehrfach im Blick ist. Basis ist ein ~1000px breiter Viewport (Mobile bleibt gleich).
+  const tileScale = Math.round(
+    Math.min(MAX_TILE_SCALE, Math.max(1, viewport.width / TILE_SCALE_BASE_WIDTH)) * 10,
+  ) / 10;
+  const scaledTileArea = targetTileArea * tileScale * tileScale;
+  const scaledGap = itemGap * tileScale;
+
   const layout = useMemo(
-    () => buildGridLayout(gridProjects, columns, rows, targetTileArea, itemGap),
-    [gridProjects, columns, rows, targetTileArea, itemGap],
+    () => buildGridLayout(gridProjects, columns, rows, scaledTileArea, scaledGap),
+    [gridProjects, columns, rows, scaledTileArea, scaledGap],
   );
 
   const layoutRef = useRef(layout);
@@ -866,6 +881,59 @@ export const InfiniteGrid = ({
     [getProjectAt],
   );
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchTyping, setSearchTyping] = useState(false);
+
+  /** Öffnet ein Projekt aus dem Index: am liebsten aus einer sichtbaren Kachel heraus. */
+  const openFocusForProject = useCallback(
+    (project: ArchiveProject) => {
+      const viewportEl = viewportRef.current;
+      if (!viewportEl || project.images.length === 0) return;
+
+      const { width, height } = viewportSizeRef.current;
+      let best: { el: HTMLElement; col: number; row: number; dist: number } | null =
+        null;
+      viewportEl
+        .querySelectorAll<HTMLElement>("[data-cell-key]")
+        .forEach((el) => {
+          const [col, row] = (el.dataset.cellKey ?? "").split(":").map(Number);
+          if (getProjectAt(col, row)?.slug !== project.slug) return;
+          const rect = rectRelativeToViewport(el, viewportEl);
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          if (cx < 0 || cy < 0 || cx > width || cy > height) return;
+          const dist = Math.hypot(cx - width / 2, cy - height / 2);
+          if (!best || dist < best.dist) best = { el, col, row, dist };
+        });
+
+      setClosing(false);
+      if (best) {
+        const { el, col, row } = best;
+        setFocused({
+          key: `${col}:${row}`,
+          project,
+          image: pickCellImage(project, col, row),
+          fromRect: rectRelativeToViewport(el, viewportEl),
+        });
+        return;
+      }
+      // Keine Kachel im Bild: klein aus der Mitte aufziehen.
+      const size = 80;
+      setFocused({
+        key: `index:${project.slug}`,
+        project,
+        image: project.images[0],
+        fromRect: {
+          left: width / 2 - size / 2,
+          top: height / 2 - size / 2,
+          width: size,
+          height: size,
+        },
+      });
+    },
+    [getProjectAt],
+  );
+
   const requestClose = useCallback(() => {
     const current = focusedRef.current;
     if (!current || closingRef.current) return;
@@ -952,6 +1020,8 @@ export const InfiniteGrid = ({
   const handleWheel = useCallback(
     (event: WheelEvent) => {
       if (focusedRef.current) return;
+      // In der Suchkachel normal scrollen lassen.
+      if ((event.target as HTMLElement).closest?.(".archive-search")) return;
       event.preventDefault();
       wheelDeltaRef.current.dx += event.deltaX;
       wheelDeltaRef.current.dy += event.deltaY;
@@ -1022,6 +1092,12 @@ export const InfiniteGrid = ({
       onPointerUp={handlePointerUp}
       onPointerCancel={() => {
         pointerDownRef.current = null;
+      }}
+      // overflow:hidden kann der Browser trotzdem scrollen (z. B. beim Fokus aufs
+      // Suchfeld). Das würde Kacheln und Projektansicht verschieben.
+      onScroll={(event) => {
+        event.currentTarget.scrollLeft = 0;
+        event.currentTarget.scrollTop = 0;
       }}
       style={{
         position: "relative",
@@ -1108,10 +1184,24 @@ export const InfiniteGrid = ({
               animateIn={animateInKeys.has(key)}
               isPending={!strictVisibleKeysRef.current.has(key)}
               isFocused={focused?.key === key}
+              isDimmed={
+                searchTyping &&
+                searchQuery.trim() !== "" &&
+                !matchesQuery(getProjectAt(col, row), searchQuery)
+              }
             />
           );
         })}
       </motion.div>
+      <ArchiveSearch
+        projects={projects}
+        query={searchQuery}
+        onQueryChange={setSearchQuery}
+        onSelect={openFocusForProject}
+        onTypingChange={setSearchTyping}
+        projectOpen={isFocusOpen && !closing}
+        onCloseProject={requestClose}
+      />
       {focused ? (
         <FocusOverlay
           focused={focused}
