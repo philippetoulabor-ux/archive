@@ -113,23 +113,29 @@ export function ArchiveSearch({
             border-color: #72777d;
           }
         }
-        /* Handy: kein Zurück, die Suche sitzt unten über die ganze Breite und fährt
-           beim Antippen nach oben, wo sich der Index darunter aufklappt. */
+        /* Handy: kein Zurück. Die Suche sitzt oben rechts, eingeklappt nur so breit wie
+           „Search“, und zieht sich beim Antippen über die ganze Breite auf. */
         @media (max-width: 700px) {
           .archive-toolbar {
             /* 16px statt 94 %, sonst zoomt iOS beim Fokus ins Feld. */
             font-size: 16px;
-            top: calc(100% - 16px - 20px - 1.4em - env(safe-area-inset-bottom));
-            transition: top 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-          }
-          .archive-toolbar[data-active="true"] {
             top: max(16px, env(safe-area-inset-top));
           }
           .archive-back {
             display: none;
           }
           .archive-search {
+            margin-left: auto;
+            /* Wortbreite „Search“ + Innenabstände + Rand */
+            width: calc(3.3em + 26px);
+            transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+          }
+          .archive-search[data-active="true"] {
             width: 100%;
+          }
+          /* Eingeklappt kein Platz fürs Lösch-X reservieren */
+          .archive-search:not([data-active="true"]) input::-webkit-search-cancel-button {
+            display: none;
           }
           .archive-search-index ul {
             max-height: 50vh;
